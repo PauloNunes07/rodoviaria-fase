@@ -16,6 +16,13 @@ namespace Ermo.Editor
                 EditorSceneManager.OpenScene("Assets/Ermo/Scenes/Sitios.unity");
         }
 
+        [MenuItem("Ermo/Open Shopping Scene")]
+        public static void OpenShoppingScene()
+        {
+            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                EditorSceneManager.OpenScene(ShoppingWorld.ScenePath);
+        }
+
         [MenuItem("Ermo/Select World Settings")]
         public static void SelectSettings()
         {

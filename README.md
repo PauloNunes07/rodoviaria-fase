@@ -12,6 +12,10 @@ Observe o lugar. Explore as casas e os caminhos. Preste atenção ao que parece 
 
 **No protótipo atual**, você pode caminhar livremente pelos Sítios, explorar as casas e encontrar caixas-d'água que escondem uma passagem para um **balneário procedural contínuo**. Do outro lado, você emerge dentro de uma piscina e o parque aquático continua sendo gerado conforme você explora, sem cercamento externo. Ainda não há missões, combate, inventário ou final — por enquanto, o objetivo é explorar e descobrir o que o lugar guarda.
 
+## O shopping de 1985
+
+`Assets/Ermo/Scenes/Shopping.unity` é uma fase independente, sem ligação com os Sítios: um shopping americano de 1985 com praça de alimentação, fliperama, escadas rolantes cruzadas, cinema e vitrines apagadas. Abra a cena e aperte **Play**; o lugar inteiro é construído na hora, com texturas, placas luminosas, luzes e áudio gerados pelo código. Detalhes em [docs/SHOPPING.md](docs/SHOPPING.md).
+
 ## Controles
 
 | Tecla | Ação |
