@@ -1,0 +1,117 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Ermo
+{
+    // Owns the 1985 mall. Everything is built in Awake, before the scene's
+    // bootstrap runs, so the player can be spawned on a finished floor.
+    [DefaultExecutionOrder(-200)]
+    public sealed class ShoppingWorld : MonoBehaviour
+    {
+        public const string ScenePath = "Assets/Ermo/Scenes/Shopping.unity";
+        public static ShoppingWorld Instance { get; private set; }
+
+        [SerializeField] private string seed = ShoppingLayout.DefaultSeed;
+
+        public ShoppingLayout Layout { get; private set; }
+        public string Seed => Layout != null ? Layout.seedText : seed;
+        public Vector3 Spawn => Layout != null
+            ? transform.TransformPoint(Layout.spawn)
+            : transform.TransformPoint(ShoppingLayout.DefaultSpawn);
+        public float FloorY => transform.position.y + ShoppingLayout.GroundY;
+        public float UpperFloorY => transform.position.y + ShoppingLayout.UpperY;
+        public bool Ready => Layout != null && geometry != null;
+        public int LightCount { get; private set; }
+        public int SignCount { get; private set; }
+        public int StoreCount => Layout != null ? Layout.stores.Count : 0;
+        public int GroupCount => geometryRoot != null ? geometryRoot.childCount : 0;
+
+        private readonly List<Object> owned = new List<Object>();
+        private ShoppingGeometry geometry;
+        private MallFlicker flicker;
+        private Transform geometryRoot;
+
+        public void Build()
+        {
+            if (Layout != null) return;
+            Layout = new ShoppingLayout(seed);
+            Layout.Validate();
+            var root = new GameObject("Shopping geometry");
+            root.transform.SetParent(transform, false);
+            geometryRoot = root.transform;
+            geometry = new ShoppingGeometry(geometryRoot, Layout, owned);
+            geometry.Build();
+            LightCount = geometry.LightCount;
+            SignCount = geometry.SignCount;
+            flicker = root.AddComponent<MallFlicker>();
+            flicker.Initialize(geometry);
+        }
+
+        public void Validate()
+        {
+            if (!Ready) throw new System.InvalidOperationException("Shopping world was not built.");
+            Layout.Validate();
+            if (StoreCount != 16) throw new System.InvalidOperationException("Shopping must expose sixteen storefronts.");
+            if (LightCount < 20) throw new System.InvalidOperationException("Shopping lighting is incomplete.");
+            if (SignCount < 20) throw new System.InvalidOperationException("Shopping signage is incomplete.");
+            Vector3 feet = Spawn + Vector3.up * .1f;
+            var overlaps = Physics.OverlapCapsule(feet + Vector3.up * .4f, feet + Vector3.up * 1.5f, .3f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            var blockers = new List<string>();
+            foreach (var hit in overlaps)
+            {
+                // The walker itself stands on the spawn point by the time the
+                // bootstrap validates; its own controller is not an obstacle.
+                if (hit.GetComponent<CharacterController>() != null) continue;
+                blockers.Add(hit.name + " at " + hit.bounds.center.ToString("F2"));
+            }
+            if (blockers.Count > 0)
+                throw new System.InvalidOperationException("Shopping spawn is blocked by geometry: " +
+                    string.Join(" | ", blockers));
+            if (!Physics.Raycast(Spawn + Vector3.up * 2.4f, Vector3.down, out var floor, 4f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                throw new System.InvalidOperationException("Shopping spawn has no floor.");
+            // Standing on the spawn point puts the walker's own controller above
+            // the concourse; ignore it and use the first real floor below.
+            if (floor.collider.GetComponent<CharacterController>() != null)
+            {
+                var hits = Physics.RaycastAll(Spawn + Vector3.up * 2.4f, Vector3.down, 4f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                bool found = false;
+                foreach (var hit in hits)
+                {
+                    if (hit.collider.GetComponent<CharacterController>() != null) continue;
+                    if (found && hit.distance >= floor.distance) continue;
+                    floor = hit;
+                    found = true;
+                }
+                if (!found) throw new System.InvalidOperationException("Shopping spawn has no floor under the player.");
+            }
+            if (floor.point.y < -1f || floor.point.y > .5f)
+                throw new System.InvalidOperationException("Shopping spawn floor is at the wrong height: " +
+                    floor.point.y.ToString("F2") + " on " + floor.collider.name);
+        }
+
+        public Vector3 EscalatorUpper(int index)
+        {
+            if (Layout == null || index < 0 || index >= Layout.escalators.Count) return Spawn;
+            return transform.TransformPoint(Layout.escalators[index].upper);
+        }
+
+        private void Awake()
+        {
+            Instance = this;
+            Build();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+            foreach (var resource in owned)
+                if (resource != null) Destroy(resource);
+            owned.Clear();
+            geometry = null;
+            Layout = null;
+        }
+    }
+}
