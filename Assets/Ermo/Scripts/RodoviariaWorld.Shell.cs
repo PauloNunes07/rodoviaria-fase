@@ -325,8 +325,13 @@ namespace Ermo
                     }
                     Art.Place("Lixeira", props, new Vector3(x + 9.2f, 0f, z + 8.4f), Vector3.forward, 0f, 0f);
                     if (row == 0)
+                        // Bolt the number board to the canopy's middle pillar
+                        // instead of leaving it hanging in mid-air 2.5 m in
+                        // front of the structure. The pillar's rear face (the
+                        // side the buses nose into) sits at local z=-8.54 and
+                        // its axis at local x=0.22.
                         Signs.Plate(props, "Platform canopy number", (i * 2 + 1).ToString("00") + " - " + (i * 2 + 2).ToString("00"),
-                            new Vector3(x, 3.4f, z - 10.5f), Vector3.back, .55f,
+                            new Vector3(x + .22f, 3.4f, z - 8.56f), Vector3.back, .55f,
                             new Color(.92f, .87f, .66f), new Color(.10f, .15f, .13f));
                 }
             }
