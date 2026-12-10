@@ -160,6 +160,12 @@ namespace Ermo
             go.hideFlags = HideFlags.None;
             go.SetActive(true);
             if (tint.HasValue) Tint(go, tint.Value);
+            // Unity's OBJ import assigns the bus body texture to every
+            // material on the model, so the door and the tyres used to show
+            // the livery's window stripes and read as restroom parts. Keep
+            // the body (and its tint) and give the other bus submeshes their
+            // proper materials.
+            if (name == "Onibus") FixBusMaterials(go);
             go.transform.localScale = Vector3.one;
             go.transform.position = Vector3.zero;
             go.transform.rotation = Quaternion.LookRotation(front.sqrMagnitude > .001f ? front.normalized : Vector3.forward)
@@ -295,6 +301,41 @@ namespace Ermo
                     shared[i] = tinted;
                 }
                 renderer.sharedMaterials = shared;
+            }
+        }
+
+        // The imported bus has one submesh per material, but the importer
+        // collapsed all of them onto the body texture. Reassign the submeshes
+        // that are not part of the painted body: door glass, rubber tyres,
+        // galvanised trim, destination blind and lights. This is scoped to the
+        // bus instances and does not touch the shared material cache used by
+        // the restrooms, snack bars or platform shelters.
+        private void FixBusMaterials(GameObject bus)
+        {
+            foreach (var renderer in bus.GetComponentsInChildren<Renderer>())
+            {
+                var shared = renderer.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < shared.Length; i++)
+                {
+                    var source = shared[i];
+                    if (source == null) continue;
+                    string name = source.name.Replace("Model ", "").Replace(" (Instance)", "");
+                    Material replacement = null;
+                    switch (name)
+                    {
+                        case "tire": replacement = Rubber; break;
+                        case "metal": replacement = Metal; break;
+                        case "porta": replacement = Glass; break;
+                        case "emis_letreiro": replacement = LightWarm; break;
+                        case "emis_farol": replacement = LightWarm; break;
+                        case "emis_lanterna": replacement = RedPaint; break;
+                    }
+                    if (replacement == null) continue;
+                    shared[i] = replacement;
+                    changed = true;
+                }
+                if (changed) renderer.sharedMaterials = shared;
             }
         }
 
