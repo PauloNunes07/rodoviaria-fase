@@ -203,8 +203,15 @@ namespace Ermo
             for (int i = 0; i < GateCount; i++)
             {
                 float x = GateFirstX + GateSpacing * i;
+                // Gate 01 sits under the west mezzanine slab (y 6.6 to 7.2),
+                // which reaches the north wall and used to swallow most of
+                // this board. Drop that one below the slab and just clear of
+                // the wall band so it stays fully readable; the other gate
+                // numbers keep their original height and plane.
+                bool underMezzanine = i == 0;
                 Signs.PlateWidth(props, "Platform number", (i + 1).ToString("00"),
-                    new Vector3(x, 6.75f, HallNorth - .64f), Vector3.back, 1.55f,
+                    new Vector3(x, underMezzanine ? 5.93f : 6.75f,
+                        underMezzanine ? 24.30f : HallNorth - .64f), Vector3.back, 1.55f,
                     new Color(.92f, .88f, .68f), new Color(.06f, .11f, .10f), true, 1.1f);
             }
             // Food court entrance over the mezzanine opening.
