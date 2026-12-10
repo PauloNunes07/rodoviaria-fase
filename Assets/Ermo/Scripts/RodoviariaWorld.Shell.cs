@@ -116,12 +116,21 @@ namespace Ermo
             var floor = Tiled(Art.FloorTerrazzo, "mezz", 150f, 140f, 2f);
             geo.Box("South mezzanine", new Vector3(0f, MezzanineY - .3f, HallSouth + MezzanineDepth * .5f),
                 new Vector3(150f, .6f, MezzanineDepth), floor);
-            geo.Box("East mezzanine", new Vector3(HallEast - MezzanineDepth * .5f, MezzanineY - .3f, -45f),
-                new Vector3(MezzanineDepth, .6f, 140f), floor);
-            geo.Box("West mezzanine", new Vector3(HallWest + MezzanineDepth * .5f, MezzanineY - .3f, -45f),
-                new Vector3(MezzanineDepth, .6f, 140f), floor);
+            // The south band already spans the full width, so the side bands
+            // must start where it ends. Spanning them all the way to the south
+            // wall duplicated the corner slabs at exactly the same height and
+            // the terrazzo floor shimmered/flickered there (z-fighting).
+            float sideStartZ = HallSouth + MezzanineDepth;
+            float sideDepth = HallNorth - sideStartZ;
+            float sideCenterZ = (sideStartZ + HallNorth) * .5f;
+            geo.Box("East mezzanine", new Vector3(HallEast - MezzanineDepth * .5f, MezzanineY - .3f, sideCenterZ),
+                new Vector3(MezzanineDepth, .6f, sideDepth), floor);
+            geo.Box("West mezzanine", new Vector3(HallWest + MezzanineDepth * .5f, MezzanineY - .3f, sideCenterZ),
+                new Vector3(MezzanineDepth, .6f, sideDepth), floor);
             geo.Box("South mezzanine fascia", new Vector3(0f, MezzanineY - .62f, -99f),
                 new Vector3(150f, .65f, .35f), Art.WallBand, false);
+            // The fascias still run the full length: they trim the south band's
+            // side edges in the corners the slabs no longer cover.
             geo.Box("East mezzanine fascia", new Vector3(59f, MezzanineY - .62f, -45f),
                 new Vector3(.35f, .65f, 140f), Art.WallBand, false);
             geo.Box("West mezzanine fascia", new Vector3(-59f, MezzanineY - .62f, -45f),

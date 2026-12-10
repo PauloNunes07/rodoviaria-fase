@@ -149,10 +149,14 @@ namespace Ermo
             Vector3 bottom = topCenter + direction * runLength - Vector3.up * rise;
             Slab(name + " ramp", top, bottom, width, .5f, stringer, true);
             // A short flat apron at each end avoids a lip where the ramp meets
-            // the floors.
-            Box(name + " top landing", topCenter + direction * -.6f + Vector3.down * .25f,
+            // the floors. It sits a few centimetres *below* the walkable
+            // surface: with its top flush with the floor/mezzanine the dark
+            // stringer and the floor fight for the same depth and the ground
+            // flashes black (z-fighting). The floor itself already supports
+            // the joint, so the apron only needs to be hidden underneath.
+            Box(name + " top landing", topCenter + direction * -.6f + Vector3.down * .30f,
                 new Vector3(width, .5f, 1.3f), stringer);
-            Box(name + " bottom landing", bottom + direction * .6f + Vector3.down * .25f,
+            Box(name + " bottom landing", bottom + direction * .6f + Vector3.down * .30f,
                 new Vector3(width, .5f, 1.3f), stringer);
             Railing(topCenter + Vector3.left * (width * .5f), topCenter + Vector3.left * (width * .5f) + direction * runLength - Vector3.up * rise,
                 1.05f, stringer, 2.4f);
