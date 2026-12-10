@@ -26,6 +26,7 @@ namespace Ermo
         public Material DarkMetal { get; private set; }
         public Material Rust { get; private set; }
         public Material Glass { get; private set; }
+        public Material BusDoorGlass { get; private set; }
         public Material Skylight { get; private set; }
         public Material SkylightGlow { get; private set; }
         public Material LightTube { get; private set; }
@@ -90,6 +91,8 @@ namespace Ermo
             DarkMetal = Lit("Dark metal", new Color(.10f, .11f, .12f), null, .45f, .35f);
             Rust = Lit("Rust", new Color(.37f, .20f, .11f), null, .08f, .15f);
             Glass = Lit("Dirty glass", new Color(.055f, .085f, .095f), null, .82f, .08f);
+            BusDoorGlass = Lit("Bus door glass", Color.white,
+                MakeTexture("rodoviaria_bus_door_glass", 64, BusDoorGlassPixels), .9f, .05f);
             Skylight = Lit("Skylight", new Color(.70f, .80f, .80f), null, .25f);
             Emission(Skylight, new Color(.58f, .72f, .78f), 1.15f);
             SkylightGlow = Lit("Skylight glow", new Color(.52f, .62f, .70f), null, .2f);
@@ -306,10 +309,12 @@ namespace Ermo
 
         // The imported bus has one submesh per material, but the importer
         // collapsed all of them onto the body texture. Reassign the submeshes
-        // that are not part of the painted body: door glass, rubber tyres,
-        // galvanised trim, destination blind and lights. This is scoped to the
-        // bus instances and does not touch the shared material cache used by
-        // the restrooms, snack bars or platform shelters.
+        // that are not part of the painted body: door glass and its black
+        // frame, handle, rubber tyres, galvanised trim, destination blind and
+        // lights. The door's lower half keeps the body submesh, so it follows
+        // each bus tint and its livery. This is scoped to the bus instances and
+        // does not touch the shared material cache used by the restrooms, snack
+        // bars or platform shelters.
         private void FixBusMaterials(GameObject bus)
         {
             foreach (var renderer in bus.GetComponentsInChildren<Renderer>())
@@ -326,7 +331,9 @@ namespace Ermo
                     {
                         case "tire": replacement = Rubber; break;
                         case "metal": replacement = Metal; break;
-                        case "porta": replacement = Glass; break;
+                        case "porta": replacement = BusDoorGlass; break;
+                        case "porta_frame": replacement = DarkPaint; break;
+                        case "porta_handle": replacement = DarkMetal; break;
                         case "emis_letreiro": replacement = LightWarm; break;
                         case "emis_farol": replacement = LightWarm; break;
                         case "emis_lanterna": replacement = RedPaint; break;
@@ -496,6 +503,22 @@ namespace Ermo
             var c = new Color(.66f + n, .62f + n, .48f + n);
             if (y < 2 || y > h - 3) c *= .8f;
             return c;
+        }
+
+        private static Color BusDoorGlassPixels(int x, int y, int w, int h)
+        {
+            // A cold pane with the sky caught as two soft diagonal bands. The
+            // door frame and the painted lower leaf are separate submeshes, so
+            // this texture only has to read as glass.
+            float u = x / (float)Mathf.Max(1, w - 1), v = y / (float)Mathf.Max(1, h - 1);
+            Color c = new Color(.028f, .042f, .052f) * (.9f + v * .55f);
+            float diagonal = u * .85f + v * .55f;
+            float band = Mathf.Exp(-Mathf.Pow((diagonal - .92f) / .11f, 2f));
+            float streak = Mathf.Exp(-Mathf.Pow((diagonal - .55f) / .05f, 2f));
+            c += new Color(.10f, .14f, .16f) * band;
+            c += new Color(.03f, .042f, .05f) * streak;
+            float grain = (Hash(x, y, 12) - .5f) * .012f;
+            return new Color(c.r + grain, c.g + grain, c.b + grain, 1f);
         }
 
         private static Color PaintingPixels(int x, int y, int w, int h)
