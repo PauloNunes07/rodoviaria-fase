@@ -24,6 +24,8 @@ namespace Ermo
 
         private const string StationLine =
             "Atenção, passageiros. O embarque é feito somente no portão indicado no bilhete. Aguardem a chamada.";
+        private const float ClueCueRadius = 6f;
+        private const float ClueRearmRadius = 8f;
 
         private FirstPersonWalker walker;
         private WorldSettings settings;
@@ -36,11 +38,12 @@ namespace Ermo
         private System.Random variation;
         private bool leftFoot;
         private float nextBrake, nextHorn, nextStationCall;
-        private AudioClip humClip, roomClip, brakeClip, chimeClip, completionClip, stationClip;
+        private AudioClip humClip, roomClip, brakeClip, chimeClip, completionClip, stationClip, clueClip;
         private AudioClip engineClip, doorClip, airClip, beepClip, hornClip;
         private AudioClip[] arrivalClips, finalClips, departureClips;
-        private AudioSource chimeSource, completionSource, announcementSource;
+        private AudioSource chimeSource, completionSource, announcementSource, clueSource;
         private AudioSource[] platformSources;
+        private bool[] clueNear;
         private bool completionPlayed;
         private bool stationPlayed;
         private float completedFade = 1f;
@@ -58,6 +61,7 @@ namespace Ermo
             brakeClip = OneShot("Distant air brakes", 2.4f, BrakeSample);
             chimeClip = OneShot("Terminal chime", 2.2f, ChimeSample);
             completionClip = OneShot("Painting tone", 5.5f, CompletionSample);
+            clueClip = OneShot("Clue shimmer", 1.45f, ClueSample);
             engineClip = Loop("Bus engine", 3.8f, EngineSample);
             doorClip = OneShot("Pneumatic door", 1.9f, DoorSample);
             airClip = OneShot("Air release", 2.6f, AirSample);
@@ -78,6 +82,8 @@ namespace Ermo
             chimeEcho.delay = 210f; chimeEcho.decayRatio = .32f; chimeEcho.wetMix = .28f; chimeEcho.dryMix = 1f;
             completionSource = CreateSource("Painting tone", completionClip, false, 1f);
             completionSource.spatialBlend = 0f;
+            clueSource = CreateSource("Clue proximity", null, false, 1f);
+            clueNear = world != null && world.Clues != null ? new bool[world.Clues.Count] : new bool[0];
 
             // The voice is broadcast through the hall, not attached to one
             // horn: a wide band, a gentle low-pass and one slap of echo sell
@@ -193,6 +199,7 @@ namespace Ermo
                 stationPlayed = true;
                 PlayStationCall(master);
             }
+            UpdateClueProximity(master);
 
             Vector3 delta = transform.position - previousPosition;
             previousPosition = transform.position;
@@ -244,6 +251,35 @@ namespace Ermo
                 }
             }
             if (AnnouncementLine != null && Time.time > AnnouncementEnds) AnnouncementLine = null;
+        }
+
+        // A clue plate sounds once when the player crosses into its radius. The
+        // wider rearm radius keeps it quiet while the player stays nearby and
+        // lets it sound again only after walking away and coming back.
+        private void UpdateClueProximity(float master)
+        {
+            if (world == null || world.Completed || walker == null || walker.MenuOpen) return;
+            if (clueSource == null || clueClip == null || clueNear == null || world.Clues == null) return;
+            var clues = world.Clues;
+            Vector3 player = walker.transform.position;
+            for (int i = 0; i < clues.Count && i < clueNear.Length; i++)
+            {
+                var clue = clues[i];
+                if (clue == null) continue;
+                float distance = Vector3.Distance(player, clue.transform.position);
+                if (distance <= ClueCueRadius)
+                {
+                    if (clueNear[i]) continue;
+                    clueNear[i] = true;
+                    if (master <= .001f) continue;
+                    clueSource.pitch = .98f + (float)variation.NextDouble() * .04f;
+                    clueSource.PlayOneShot(clueClip, .32f * master * completedFade);
+                }
+                else if (distance > ClueRearmRadius)
+                {
+                    clueNear[i] = false;
+                }
+            }
         }
 
         private void PlayStationCall(float master)
@@ -446,6 +482,19 @@ namespace Ermo
             return first + second + echo;
         }
 
+        private static float ClueSample(float t)
+        {
+            float attack = Mathf.Clamp01(t / .02f);
+            float first = (float)Math.Sin(2 * Math.PI * 659.25f * t) * Mathf.Exp(-t * 4.6f);
+            float second = t > .14f
+                ? (float)Math.Sin(2 * Math.PI * 987.77f * (t - .14f)) * Mathf.Exp(-(t - .14f) * 3.8f)
+                : 0f;
+            float air = t > .30f
+                ? (float)Math.Sin(2 * Math.PI * 1318.5f * (t - .30f)) * Mathf.Exp(-(t - .30f) * 5.2f) * .28f
+                : 0f;
+            return (first * .055f + second * .042f + air * .022f) * attack;
+        }
+
         private static float CompletionSample(float t)
         {
             float swell = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / .9f)) * Mathf.Clamp01((5.5f - t) / 2.4f);
@@ -472,6 +521,7 @@ namespace Ermo
             if (brakeClip != null) Destroy(brakeClip);
             if (chimeClip != null) Destroy(chimeClip);
             if (completionClip != null) Destroy(completionClip);
+            if (clueClip != null) Destroy(clueClip);
             if (engineClip != null) Destroy(engineClip);
             if (doorClip != null) Destroy(doorClip);
             if (airClip != null) Destroy(airClip);

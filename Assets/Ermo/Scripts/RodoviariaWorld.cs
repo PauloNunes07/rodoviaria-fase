@@ -64,6 +64,7 @@ namespace Ermo
         public int CounterCount { get; private set; }
         public int CluesFound => notes.Count;
         public int ClueCount { get; private set; }
+        public IReadOnlyList<RodoviariaClue> Clues => clues;
         public IReadOnlyList<RodoviariaNote> Notes => notes;
         public int SnackBarCount => snackBars.Count;
 
