@@ -461,11 +461,18 @@ namespace Ermo.Editor
         {
             var world = UnityEngine.Object.FindAnyObjectByType<RodoviariaWorld>();
             if (world == null) throw new InvalidOperationException("Station missing for the clue test.");
-            var clues = UnityEngine.Object.FindObjectsByType<RodoviariaClue>();
-            if (clues.Length != world.ClueCount)
-                throw new InvalidOperationException("Clue components do not match the world count: " + clues.Length + " / " + world.ClueCount);
-            foreach (var clue in clues)
+            var clues = world.Clues;
+            if (clues == null || clues.Count != world.ClueCount)
+                throw new InvalidOperationException("Clue components do not match the world count: " +
+                    (clues != null ? clues.Count : 0) + " / " + world.ClueCount);
+            for (int i = 1; i < clues.Count; i++)
+                if (clues[i] != null && clues[i].gameObject.activeSelf)
+                    throw new InvalidOperationException("A clue was available before its turn: " + clues[i].Title);
+            for (int i = 0; i < clues.Count; i++)
             {
+                var clue = clues[i];
+                if (clue == null || !clue.gameObject.activeSelf)
+                    throw new InvalidOperationException("Clue " + (i + 1) + " is not available for reading.");
                 Vector3 forward = clue.transform.forward;
                 Vector3 origin = clue.transform.position + forward * 2f;
                 if (!Physics.Raycast(origin, -forward, out var hit, 4f) ||
@@ -475,6 +482,8 @@ namespace Ermo.Editor
                         "; hit " + (hit.collider != null ? hit.collider.name : "nothing") +
                         " at " + hit.point);
                 clue.Read();
+                if (i + 1 < clues.Count && (clues[i + 1] == null || !clues[i + 1].gameObject.activeSelf))
+                    throw new InvalidOperationException("The next clue was not revealed after reading " + clue.Title + ".");
             }
             if (world.CluesFound != world.ClueCount)
                 throw new InvalidOperationException("Only " + world.CluesFound + " of " + world.ClueCount + " clues were recorded.");

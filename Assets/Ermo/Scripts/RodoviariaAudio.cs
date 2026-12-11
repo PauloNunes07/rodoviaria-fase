@@ -266,6 +266,11 @@ namespace Ermo
             {
                 var clue = clues[i];
                 if (clue == null) continue;
+                if (!clue.gameObject.activeInHierarchy)
+                {
+                    clueNear[i] = false;
+                    continue;
+                }
                 float distance = Vector3.Distance(player, clue.transform.position);
                 if (distance <= ClueCueRadius)
                 {

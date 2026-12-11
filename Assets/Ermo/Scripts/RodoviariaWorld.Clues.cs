@@ -40,6 +40,11 @@ namespace Ermo
                 "INVENTÁRIO - DOCA.\nVolume 1/1: quadro emoldurado.\nDestino: sala do fundo, na frente da cantina fechada, sob a placa CANTINA.\nA chave deste lacre está presa no bilhete.\nCom os quatro lacres abertos, a porta da sala técnica se abre.",
                 "LACRE 4/4\nSALA TECNICA",
                 new Vector3(185f, MezzanineY + 1.2f, 136.17f), Vector3.back, .64f, .44f);
+
+            // Only the restroom note is available at the start; each discovery
+            // wakes the next one in the trail.
+            for (int i = 1; i < clues.Count; i++)
+                clues[i].gameObject.SetActive(false);
         }
     }
 }

@@ -148,7 +148,11 @@ namespace Ermo
         {
             if (clue == null || !clue.Found) return;
             if (!notes.Exists(n => n.Title == clue.Title))
+            {
                 notes.Add(new RodoviariaNote { Title = clue.Title, Note = clue.Note });
+                if (notes.Count < clues.Count && clues[notes.Count] != null)
+                    clues[notes.Count].gameObject.SetActive(true);
+            }
             if (CanteenDoor != null) CanteenDoor.RefreshSeals(notes.Count);
             ClueRead?.Invoke(clue);
             Debug.Log($"RODOVIARIA CLUE: {clue.Title} ({notes.Count}/{ClueCount})");
