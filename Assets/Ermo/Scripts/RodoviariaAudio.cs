@@ -267,6 +267,8 @@ namespace Ermo
         private void OnCue(int index, RodoviariaPaCue cue)
         {
             if (world != null && world.Completed) return;
+            // The departure announcement ("the bus has left") is no longer voiced.
+            if (cue == RodoviariaPaCue.Departure) return;
             var clip = ClipFor(index, cue);
             if (clip == null) return;
             float delay = cue == RodoviariaPaCue.Arrival ? 1.15f : cue == RodoviariaPaCue.FinalCall ? .28f : .42f;
