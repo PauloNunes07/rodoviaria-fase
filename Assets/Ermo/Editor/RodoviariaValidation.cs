@@ -109,7 +109,7 @@ namespace Ermo.Editor
                 string pendingPath = SessionState.GetString(Key + ".capturePath", "");
                 if (!string.IsNullOrEmpty(pendingPath))
                 {
-                    var pendingDisplay = UnityEngine.Object.FindFirstObjectByType<PixelDisplay>();
+                    var pendingDisplay = UnityEngine.Object.FindAnyObjectByType<PixelDisplay>();
                     if (pendingDisplay == null || pendingDisplay.ProcessedFrame == null)
                         throw new InvalidOperationException("Capture rig missing.");
                     Capture(pendingDisplay.ProcessedFrame, pendingPath);
@@ -209,6 +209,77 @@ namespace Ermo.Editor
                 }
                 if (phase == 10)
                 {
+                    var schedule = UnityEngine.Object.FindAnyObjectByType<RodoviariaSchedule>();
+                    var world = UnityEngine.Object.FindAnyObjectByType<RodoviariaWorld>();
+                    if (schedule == null || world == null || world.Schedule == null)
+                        throw new InvalidOperationException("The terminal timetable is missing.");
+                    // Fast-forward the terminal clock so the test sees a bus
+                    // arrive, call the platform and leave again.
+                    Time.timeScale = 30f;
+                    SessionState.SetInt(Key + ".phase", 11);
+                    SessionState.SetFloat(Key + ".wait", Time.time);
+                    return;
+                }
+                if (phase == 11)
+                {
+                    var world = UnityEngine.Object.FindAnyObjectByType<RodoviariaWorld>();
+                    if (world == null || world.Schedule == null) throw new InvalidOperationException("Timetable missing.");
+                    float target = 18 * 60 + 35;
+                    if (world.Schedule.ClockMinute < target)
+                    {
+                        SessionState.SetFloat(Key + ".wait", Time.time + .08f);
+                        return;
+                    }
+                    Time.timeScale = 1f;
+                    RodoviariaBus waiting = null;
+                    bool departed = false;
+                    foreach (var bus in world.ScheduledBuses)
+                    {
+                        if (bus == null) continue;
+                        departed |= bus.Departed;
+                        if (bus.Present) waiting = bus;
+                    }
+                    if (!departed)
+                        throw new InvalidOperationException("No scheduled bus left the platform during the fast-forward.");
+                    if (waiting == null)
+                        throw new InvalidOperationException("No scheduled bus was waiting at the platform at 18:35.");
+                    Debug.Log($"Rodoviaria timetable validated: clock {world.Schedule.ClockText}, " +
+                              $"{world.ScheduledBuses.Count} buses on the table, one present and one already departed.");
+                    // Stand at the open door and let the bus call this passenger.
+                    var player = UnityEngine.Object.FindAnyObjectByType<FirstPersonWalker>();
+                    if (player == null) throw new InvalidOperationException("Player missing for the boarding test.");
+                    Vector3 door = waiting.Door;
+                    player.transform.position = new Vector3(door.x, .1f, door.z);
+                    player.transform.rotation = Quaternion.identity;
+                    Physics.SyncTransforms();
+                    Time.timeScale = 30f;
+                    SessionState.SetInt(Key + ".rideBus", waiting.Index);
+                    SessionState.SetInt(Key + ".phase", 12);
+                    SessionState.SetFloat(Key + ".wait", Time.time);
+                    return;
+                }
+                if (phase == 12)
+                {
+                    var world = UnityEngine.Object.FindAnyObjectByType<RodoviariaWorld>();
+                    if (world == null || world.Schedule == null) throw new InvalidOperationException("Timetable missing.");
+                    float target = 18 * 60 + 44;
+                    if (world.Schedule.ClockMinute < target)
+                    {
+                        SessionState.SetFloat(Key + ".wait", Time.time + .08f);
+                        return;
+                    }
+                    Time.timeScale = 1f;
+                    var player = UnityEngine.Object.FindAnyObjectByType<FirstPersonWalker>();
+                    if (player == null) throw new InvalidOperationException("Player missing after the boarding ride.");
+                    if (world.Schedule.Riding)
+                        throw new InvalidOperationException("The boarding ride never finished.");
+                    if (Vector3.Distance(player.transform.position, world.Spawn) > 3f)
+                        throw new InvalidOperationException("Boarding the bus did not return the player to the terminal: " +
+                            player.transform.position);
+                    int rideBus = SessionState.GetInt(Key + ".rideBus", -1);
+                    if (rideBus >= 0 && rideBus < world.ScheduledBuses.Count && world.ScheduledBuses[rideBus].Present)
+                        throw new InvalidOperationException("The boarded bus is still standing at the platform.");
+                    Debug.Log($"Rodoviaria boarding validated: bus {rideBus + 1} left with the passenger and the terminal looped back.");
                     ValidatePainting();
                     SessionState.SetInt(Key + ".phase", 91);
                     SessionState.SetFloat(Key + ".wait", Time.time + .4f);
@@ -224,11 +295,14 @@ namespace Ermo.Editor
 
         private static void ValidateWorld()
         {
-            var bootstrap = UnityEngine.Object.FindFirstObjectByType<RodoviariaBootstrap>();
-            var world = UnityEngine.Object.FindFirstObjectByType<RodoviariaWorld>();
-            var player = UnityEngine.Object.FindFirstObjectByType<FirstPersonWalker>();
+            var bootstrap = UnityEngine.Object.FindAnyObjectByType<RodoviariaBootstrap>();
+            var world = UnityEngine.Object.FindAnyObjectByType<RodoviariaWorld>();
+            var player = UnityEngine.Object.FindAnyObjectByType<FirstPersonWalker>();
+            var audio = UnityEngine.Object.FindAnyObjectByType<RodoviariaAudio>();
             if (bootstrap == null || world == null || player == null)
                 throw new InvalidOperationException("Scene bootstrap, station or player is missing.");
+            if (audio == null || !audio.HasClips)
+                throw new InvalidOperationException("The terminal audio, including the boarding calls, is incomplete.");
             if (!world.Ready)
                 throw new InvalidOperationException("Station construction failed: " + world.LastError);
             if (world.SnackBarCount != 13) throw new InvalidOperationException("Expected 13 closed snack bars, found " + world.SnackBarCount);
@@ -240,7 +314,7 @@ namespace Ermo.Editor
             if (world.Footprint.size.x < 150f || world.Footprint.size.z < 280f)
                 throw new InvalidOperationException("The station footprint is too small.");
             if (world.SnackBarCount != world.SnackBars.Count) throw new InvalidOperationException("Snack bar list mismatch.");
-            int paintings = UnityEngine.Object.FindObjectsByType<RodoviariaPainting>(FindObjectsSortMode.None).Length;
+            int paintings = UnityEngine.Object.FindObjectsByType<RodoviariaPainting>().Length;
             if (paintings != 1) throw new InvalidOperationException("Exactly one painting expected, found " + paintings);
             if (world.Settings.cameraProfile == null || world.Settings.cameraProfile.preset != CyberShotPreset.Dreamcore ||
                 !world.Settings.foundFootage || world.Settings.legacyVhs)
@@ -261,6 +335,18 @@ namespace Ermo.Editor
                 throw new InvalidOperationException("The goal snack bar is not hidden in the service canteen: " + goal);
             if (world.ClueCount != 4)
                 throw new InvalidOperationException("Expected exactly four clue seals, found " + world.ClueCount);
+            if (world.Schedule == null)
+                throw new InvalidOperationException("The terminal timetable is missing.");
+            if (world.ScheduledBuses == null || world.ScheduledBuses.Count != RodoviariaTimetable.Count)
+                throw new InvalidOperationException("Expected five scheduled buses, found " +
+                    (world.ScheduledBuses != null ? world.ScheduledBuses.Count : 0));
+            if (world.DepartureBoard == null)
+                throw new InvalidOperationException("The departure board was not placed.");
+            if (world.ClockHourHands == null || world.ClockHourHands.Length < 2 ||
+                world.ClockMinuteHands == null || world.ClockMinuteHands.Length < 2)
+                throw new InvalidOperationException("The station clock hands are missing.");
+            if (world.Schedule.ClockMinute < RodoviariaTimetable.StartMinute)
+                throw new InvalidOperationException("The station clock did not start.");
             if (world.CluesFound != 0)
                 throw new InvalidOperationException("Clues were recorded before the player read them.");
             if (world.CanteenDoor == null || world.CanteenDoor.IsOpen)
@@ -294,8 +380,8 @@ namespace Ermo.Editor
 
         private static void ValidateStairs()
         {
-            var player = UnityEngine.Object.FindFirstObjectByType<FirstPersonWalker>();
-            var world = UnityEngine.Object.FindFirstObjectByType<RodoviariaWorld>();
+            var player = UnityEngine.Object.FindAnyObjectByType<FirstPersonWalker>();
+            var world = UnityEngine.Object.FindAnyObjectByType<RodoviariaWorld>();
             if (player == null || world == null) throw new InvalidOperationException("Player missing for stair test.");
 
             // Down.
@@ -334,8 +420,8 @@ namespace Ermo.Editor
 
         private static void ValidateUpperRoute()
         {
-            var player = UnityEngine.Object.FindFirstObjectByType<FirstPersonWalker>();
-            var world = UnityEngine.Object.FindFirstObjectByType<RodoviariaWorld>();
+            var player = UnityEngine.Object.FindAnyObjectByType<FirstPersonWalker>();
+            var world = UnityEngine.Object.FindAnyObjectByType<RodoviariaWorld>();
             if (player == null || world == null) throw new InvalidOperationException("Player missing for the upper route test.");
 
             // The south band reaches the rest of the ring through the corners.
@@ -373,9 +459,9 @@ namespace Ermo.Editor
 
         private static void ValidateClues()
         {
-            var world = UnityEngine.Object.FindFirstObjectByType<RodoviariaWorld>();
+            var world = UnityEngine.Object.FindAnyObjectByType<RodoviariaWorld>();
             if (world == null) throw new InvalidOperationException("Station missing for the clue test.");
-            var clues = UnityEngine.Object.FindObjectsByType<RodoviariaClue>(FindObjectsSortMode.None);
+            var clues = UnityEngine.Object.FindObjectsByType<RodoviariaClue>();
             if (clues.Length != world.ClueCount)
                 throw new InvalidOperationException("Clue components do not match the world count: " + clues.Length + " / " + world.ClueCount);
             foreach (var clue in clues)
@@ -406,7 +492,7 @@ namespace Ermo.Editor
                 openHit.collider.GetComponentInParent<RodoviariaPainting>() == null)
                 throw new InvalidOperationException("The opened canteen door still hides the painting: " +
                     (openHit.collider != null ? openHit.collider.name : "nothing"));
-            var player = UnityEngine.Object.FindFirstObjectByType<FirstPersonWalker>();
+            var player = UnityEngine.Object.FindAnyObjectByType<FirstPersonWalker>();
             if (player == null) throw new InvalidOperationException("Player missing for the canteen access test.");
             player.transform.position = new Vector3(190f, RodoviariaWorld.MezzanineY + .1f, 135.5f);
             player.transform.rotation = Quaternion.identity;
@@ -424,8 +510,8 @@ namespace Ermo.Editor
         private static void CaptureCamera(float x, float y, float z, string path, float yaw, int nextPhase,
             float pitch = -3f)
         {
-            var player = UnityEngine.Object.FindFirstObjectByType<FirstPersonWalker>();
-            var display = UnityEngine.Object.FindFirstObjectByType<PixelDisplay>();
+            var player = UnityEngine.Object.FindAnyObjectByType<FirstPersonWalker>();
+            var display = UnityEngine.Object.FindAnyObjectByType<PixelDisplay>();
             if (player == null || display == null || display.ProcessedFrame == null)
                 throw new InvalidOperationException("Capture rig missing.");
             player.enabled = false;
@@ -450,7 +536,7 @@ namespace Ermo.Editor
 
         private static void ValidatePainting()
         {
-            var world = UnityEngine.Object.FindFirstObjectByType<RodoviariaWorld>();
+            var world = UnityEngine.Object.FindAnyObjectByType<RodoviariaWorld>();
             if (world == null || world.Painting == null) throw new InvalidOperationException("Painting missing.");
             Physics.SyncTransforms();
             var origin = new Vector3(world.Painting.transform.position.x, world.Painting.transform.position.y,

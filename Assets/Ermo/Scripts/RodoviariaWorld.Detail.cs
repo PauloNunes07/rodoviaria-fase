@@ -167,17 +167,33 @@ namespace Ermo
                 puddle.transform.rotation = Quaternion.Euler(0f, i * 31f, 0f);
             }
 
-            // A tall clock under the ridge, stopped at a quarter past eleven.
+            // A tall clock under the ridge. Its hands are live: the schedule
+            // advances them with the terminal's own accelerated night.
             var clock = new GameObject("Station clock");
             clock.transform.SetParent(props, false);
             clock.transform.position = new Vector3(0f, 12.2f, -45f);
             geo.Box("Clock body", new Vector3(0f, 12.2f, -45f), new Vector3(1.9f, 1.9f, .55f), Art.DarkMetal, false);
+            ClockHourHands = new Transform[2];
+            ClockMinuteHands = new Transform[2];
+            int clockFace = 0;
             foreach (float z in new[] { -45.31f, -44.69f })
             {
                 geo.Box("Clock face", new Vector3(0f, 12.2f, z), new Vector3(1.45f, 1.45f, .05f), Art.WhitePaint, false, false);
                 float handZ = z + (z < -45f ? -.04f : .04f);
-                geo.Box("Clock hand", new Vector3(0f, 12.48f, handZ), new Vector3(.06f, .70f, .02f), Art.DarkPaint, false, false);
-                geo.Box("Clock hand", new Vector3(-.18f, 12.2f, handZ), new Vector3(.50f, .06f, .02f), Art.DarkPaint, false, false);
+                float handLocalZ = handZ - clock.transform.position.z;
+                var hourPivot = new GameObject("Clock hour hand").transform;
+                hourPivot.SetParent(clock.transform, false);
+                hourPivot.localPosition = new Vector3(0f, 0f, handLocalZ);
+                geo.Box("Hour hand", clock.transform.TransformPoint(new Vector3(0f, .21f, handLocalZ)),
+                    new Vector3(.075f, .42f, .02f), Art.DarkPaint, false, false, hourPivot);
+                var minutePivot = new GameObject("Clock minute hand").transform;
+                minutePivot.SetParent(clock.transform, false);
+                minutePivot.localPosition = new Vector3(0f, 0f, handLocalZ + (handZ < -45f ? -.012f : .012f));
+                geo.Box("Minute hand", clock.transform.TransformPoint(new Vector3(0f, .31f, handLocalZ)),
+                    new Vector3(.052f, .62f, .02f), Art.DarkPaint, false, false, minutePivot);
+                ClockHourHands[clockFace] = hourPivot;
+                ClockMinuteHands[clockFace] = minutePivot;
+                clockFace++;
             }
             geo.Beam("Clock hanger", new Vector3(0f, 13.15f, -45f), new Vector3(0f, 27.4f, -45f), .06f, Art.DarkMetal);
         }
@@ -192,12 +208,12 @@ namespace Ermo
             Signs.Plate(props, "Exit sign", "SAIDA", new Vector3(0f, 6.9f, HallSouth + .58f), Vector3.forward,
                 .50f, new Color(.86f, .22f, .12f), new Color(.10f, .10f, .09f), true, 1.3f);
 
-            // Departure board.
-            const string board = "PARTIDAS\n17:40  SAO PAULO       02\n18:10  ERMO            04\n18:40  RIO DE JANEIRO  06\n19:05  BELO HORIZONTE  08";
+            // Departure board. The schedule rewrites it every game minute.
+            const string board = "PARTIDAS\n17:40  SAO PAULO       02\n18:10  ERMO            04\n18:40  RIO DE JANEIRO  06\n19:05  BELO HORIZONTE  07";
             geo.Box("Departure board housing", new Vector3(0f, 13.1f, 24.15f), new Vector3(31f, 8.2f, .5f),
                 Art.DarkPaint, false);
-            Signs.PlateWidth(props, "Departure board", board, new Vector3(0f, 13.1f, 23.87f), Vector3.back, 29.4f,
-                new Color(1f, .67f, .13f), new Color(.03f, .035f, .03f), true, 2.2f);
+            DepartureBoard = Signs.PlateWidth(props, "Departure board", board, new Vector3(0f, 13.1f, 23.87f),
+                Vector3.back, 29.4f, new Color(1f, .67f, .13f), new Color(.03f, .035f, .03f), true, 2.2f);
 
             // Platform numbers and the overhead wayfinding.
             for (int i = 0; i < GateCount; i++)

@@ -13,6 +13,7 @@ namespace Ermo
         private readonly Material unlitMaterial;
         private readonly List<UnityEngine.Object> owned = new List<UnityEngine.Object>();
         private readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>();
+        private readonly Dictionary<GameObject, Texture2D> dynamicTextures = new Dictionary<GameObject, Texture2D>();
 
         private static readonly Dictionary<char, string> Glyphs = new Dictionary<char, string>
         {
@@ -125,6 +126,39 @@ namespace Ermo
             return Plate(parent, name, string.Join("\n", lines), center, facing, height, ink, paper, emissive, glow);
         }
 
+        // Reuses an existing plate and swaps only its baked lettering. The
+        // departure board uses this when the timetable advances. The texture is
+        // rewritten in place so a minute-by-minute board does not leak one
+        // Texture2D per game minute.
+        public void SetPlateText(GameObject plate, string text, Color ink, Color paper, bool emissive = false,
+            float glow = 2f)
+        {
+            if (plate == null) return;
+            var renderer = plate.GetComponent<MeshRenderer>();
+            if (renderer == null || renderer.sharedMaterial == null) return;
+            var material = renderer.sharedMaterial;
+            Measure(text, out int width, out int height);
+            if (!dynamicTextures.TryGetValue(plate, out var texture) || texture == null)
+            {
+                texture = NewTexture(width, height);
+                dynamicTextures[plate] = texture;
+                owned.Add(texture);
+            }
+            else if (texture.width != width || texture.height != height)
+            {
+                UnityEngine.Object.Destroy(texture);
+                texture = NewTexture(width, height);
+                dynamicTextures[plate] = texture;
+                owned.Add(texture);
+            }
+            Bake(texture, text, ink, paper);
+            material.SetTexture("_BaseMap", texture);
+            material.SetColor("_BaseColor", Color.white);
+            if (!emissive) return;
+            material.EnableKeyword("_EMISSION");
+            material.SetColor("_EmissionColor", new Color(ink.r, ink.g, ink.b) * glow);
+        }
+
         public GameObject Quad(Transform parent, string name, Vector3 center, Vector3 facing, Vector2 size,
             Material material, bool collider)
         {
@@ -155,17 +189,37 @@ namespace Ermo
         {
             string key = text + "|" + ColorUtility.ToHtmlStringRGBA(ink) + "|" + ColorUtility.ToHtmlStringRGBA(paper);
             if (textures.TryGetValue(key, out var cached) && cached != null) return cached;
+            Measure(text, out int width, out int height);
+            var texture = NewTexture(width, height);
+            Bake(texture, text, ink, paper);
+            textures[key] = texture;
+            return texture;
+        }
+
+        private static void Measure(string text, out int width, out int height)
+        {
             var lines = text.Replace("\r", "").Split('\n');
             int columns = 1;
             foreach (var line in lines) columns = Mathf.Max(columns, line.Length);
-            const int glyphWidth = 5, glyphHeight = 7, gap = 1, lineGap = 2;
-            int width = Mathf.Max(2, columns * (glyphWidth + gap) + gap);
-            int height = Mathf.Max(2, lines.Length * (glyphHeight + lineGap) + lineGap);
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false, false)
+            const int glyphWidth = 5, gap = 1, glyphHeight = 7, lineGap = 2;
+            width = Mathf.Max(2, columns * (glyphWidth + gap) + gap);
+            height = Mathf.Max(2, lines.Length * (glyphHeight + lineGap) + lineGap);
+        }
+
+        private static Texture2D NewTexture(int width, int height)
+        {
+            return new Texture2D(width, height, TextureFormat.RGBA32, false, false)
             {
                 name = "Rodoviaria text", filterMode = FilterMode.Point,
                 wrapMode = TextureWrapMode.Clamp, anisoLevel = 0
             };
+        }
+
+        private static void Bake(Texture2D texture, string text, Color ink, Color paper)
+        {
+            const int glyphWidth = 5, glyphHeight = 7, gap = 1, lineGap = 2;
+            int width = texture.width, height = texture.height;
+            var lines = text.Replace("\r", "").Split('\n');
             var pixels = new Color[width * height];
             for (int i = 0; i < pixels.Length; i++) pixels[i] = paper;
             for (int lineIndex = 0; lineIndex < lines.Length; lineIndex++)
@@ -188,8 +242,6 @@ namespace Ermo
             }
             texture.SetPixels(pixels);
             texture.Apply(false, false);
-            textures[key] = texture;
-            return texture;
         }
     }
 }

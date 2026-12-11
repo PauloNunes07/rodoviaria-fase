@@ -43,9 +43,16 @@ namespace Ermo
         public RodoviariaSnackBar GoalSnackBar { get; private set; }
         public RodoviariaSealedDoor CanteenDoor { get; private set; }
         public IReadOnlyList<RodoviariaSnackBar> SnackBars => snackBars;
+        public IReadOnlyList<RodoviariaBus> Buses => buses;
+        public IReadOnlyList<RodoviariaBus> ScheduledBuses => scheduledBuses;
         public RodoviariaAssets Art { get; private set; }
         public RodoviariaSignage Signs { get; private set; }
         public WorldSettings Settings { get; private set; }
+        public RodoviariaSchedule Schedule { get; private set; }
+        public GameObject DepartureBoard { get; private set; }
+        public Transform[] ClockHourHands { get; private set; }
+        public Transform[] ClockMinuteHands { get; private set; }
+        public bool Boarding => Schedule != null && Schedule.Boarding;
 
         public int ModelsPlaced { get; private set; }
         public int RestroomCount { get; private set; }
@@ -64,6 +71,8 @@ namespace Ermo
         private RodoviariaGeometry geo;
         private System.Random random;
         private readonly List<RodoviariaSnackBar> snackBars = new List<RodoviariaSnackBar>();
+        private readonly List<RodoviariaBus> buses = new List<RodoviariaBus>();
+        private readonly List<RodoviariaBus> scheduledBuses = new List<RodoviariaBus>();
         private readonly List<Light> roomLights = new List<Light>();
         private readonly List<RodoviariaNote> notes = new List<RodoviariaNote>();
         private readonly List<RodoviariaClue> clues = new List<RodoviariaClue>();
@@ -106,11 +115,17 @@ namespace Ermo
                 BuildClues();
                 BuildGoal();
 
+                // The timetable is the living part of the terminal: it owns the
+                // clock, the departure board and the five buses on the far row.
+                Schedule = gameObject.AddComponent<RodoviariaSchedule>();
+                Schedule.Initialize(this);
+
                 Physics.SyncTransforms();
                 StaticBatchingUtility.Combine(structure.gameObject);
                 Ready = true;
                 Debug.Log($"RODOVIARIA READY: {snackBars.Count} lanchonetes, {ModelsPlaced} imported models, " +
-                          $"{LightCount} lights, {BenchCount} benches, spawn {Spawn}.");
+                          $"{LightCount} lights, {BenchCount} benches, {scheduledBuses.Count} scheduled buses, " +
+                          $"spawn {Spawn}.");
             }
             catch (Exception error)
             {

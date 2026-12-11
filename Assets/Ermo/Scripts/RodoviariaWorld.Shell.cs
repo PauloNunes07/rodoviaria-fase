@@ -334,7 +334,9 @@ namespace Ermo
                 }
             }
 
-            // Buses nose in toward the terminal, half hidden by fog.
+            // Buses nose in toward the terminal, half hidden by fog. The near
+            // row is abandoned scenery (bus 23 lives here); the far row runs
+            // the timetable and receives the RodoviariaBus behaviour.
             Color[] tints =
             {
                 new Color(.78f, .78f, .74f), new Color(.55f, .12f, .10f), new Color(.15f, .27f, .50f),
@@ -347,14 +349,21 @@ namespace Ermo
                 float z = row == 0 ? 42f : 103f;
                 for (int i = 0; i < 6; i++)
                 {
-                    if (row == 1 && i == 3) continue;
                     float x = (row == 0 ? -66f : -54f) + i * 24f;
                     var bus = Model("Onibus", "Abandoned bus " + (++busIndex), new Vector3(x, 0f, z), Vector3.back, 0f,
                         tints[i % tints.Length]);
                     if (bus == null) continue;
                     BusCount++;
+                    if (row == 1 && i < RodoviariaTimetable.Count)
+                    {
+                        var departure = RodoviariaTimetable.At(i);
+                        var scheduled = bus.AddComponent<RodoviariaBus>();
+                        scheduled.Setup(i, departure.Gate, departure.Destination);
+                        scheduledBuses.Add(scheduled);
+                        bus.name = "Scheduled bus " + (i + 1) + " - " + departure.Destination;
+                    }
                     if (!string.IsNullOrEmpty(destinations[i]))
-                        Signs.Plate(props, "Bus destination", destinations[i],
+                        Signs.Plate(row == 1 ? bus.transform : props, "Bus destination", destinations[i],
                             new Vector3(x, 2.92f, z - 5.68f), Vector3.back, .26f,
                             new Color(1f, .72f, .18f), new Color(.03f, .03f, .025f), true, 1.5f);
                     // Bus 23 is the one the restroom note points at; its route
@@ -372,11 +381,11 @@ namespace Ermo
                 }
             }
 
-            // Traffic cones in the empty bay.
+            // Traffic cones in the driving lane between the two rows.
             for (int i = 0; i < 5; i++)
             {
-                geo.Cylinder("Cone", new Vector3(18f + i * 1.4f, .3f, 96f + i * 1.2f), .18f, .6f, Art.OrangePaint, false);
-                geo.Box("Cone base", new Vector3(18f + i * 1.4f, .03f, 96f + i * 1.2f), new Vector3(.5f, .06f, .5f),
+                geo.Cylinder("Cone", new Vector3(30f + i * 1.4f, .3f, 88f + i * 1.2f), .18f, .6f, Art.OrangePaint, false);
+                geo.Box("Cone base", new Vector3(30f + i * 1.4f, .03f, 88f + i * 1.2f), new Vector3(.5f, .06f, .5f),
                     Art.Rubber, false, false);
             }
 

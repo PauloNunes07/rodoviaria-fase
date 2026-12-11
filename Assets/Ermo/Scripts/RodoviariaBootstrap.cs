@@ -24,6 +24,7 @@ namespace Ermo
         private CyberShotProfile runtimeCameraProfile;
         private RodoviariaWorld world;
         private FirstPersonWalker walker;
+        private RodoviariaAudio audio;
         private PixelDisplay display;
         private GameObject session;
         private GameObject playerObject;
@@ -33,7 +34,7 @@ namespace Ermo
         private bool showJournal;
         private RodoviariaClue latestClue;
         private float latestClueAt = -1000f;
-        private GUIStyle title, label, small, note;
+        private GUIStyle title, label, small, note, paCaption, paLine;
         private float startedAt;
         private Vector2 menuScroll, journalScroll;
         private const float IntroFadeDuration = 2.4f;
@@ -100,7 +101,8 @@ namespace Ermo
             walker = playerObject.AddComponent<FirstPersonWalker>();
             walker.Initialize(runtimeSettings);
             playerObject.AddComponent<RodoviariaInteraction>().Initialize(walker.View, world);
-            playerObject.AddComponent<RodoviariaAudio>().Initialize(walker, runtimeSettings, world);
+            audio = playerObject.AddComponent<RodoviariaAudio>();
+            audio.Initialize(walker, runtimeSettings, world);
             world.ClueRead += OnClueRead;
             display = playerObject.AddComponent<PixelDisplay>();
             display.Initialize(walker.View, runtimeSettings, lensShader, outputCamera);
@@ -180,6 +182,8 @@ namespace Ermo
                 label = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true };
                 small = new GUIStyle(GUI.skin.label) { fontSize = 12 };
                 note = new GUIStyle(GUI.skin.label) { fontSize = 12, wordWrap = true };
+                paCaption = new GUIStyle(GUI.skin.label) { fontSize = 11, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+                paLine = new GUIStyle(GUI.skin.label) { fontSize = 17, alignment = TextAnchor.UpperCenter, wordWrap = true };
             }
             float scale = Mathf.Clamp(Screen.height / 800f, .8f, 1.8f);
             GUI.matrix = Matrix4x4.Scale(Vector3.one * scale);
@@ -192,7 +196,11 @@ namespace Ermo
             if (!walker.MenuOpen)
             {
                 DrawClueHud(width, height);
+                DrawClock(width, height);
+                DrawBoarding(width, height);
+                DrawAnnouncement(width, height);
                 DrawIntroFade(width, height);
+                DrawRide(width, height);
                 return;
             }
 
@@ -241,6 +249,50 @@ namespace Ermo
             GUILayout.EndScrollView();
             GUILayout.EndArea();
             DrawIntroFade(width, height);
+            DrawRide(width, height);
+        }
+
+        private void DrawClock(float width, float height)
+        {
+            if (world == null || world.Schedule == null || world.Completed) return;
+            GUI.color = new Color(.86f, .85f, .70f, .82f);
+            GUI.Label(new Rect(width - 210, 22, 182, 24), world.Schedule.ClockText + "   PARTIDAS", small);
+            GUI.color = Color.white;
+        }
+
+        private void DrawBoarding(float width, float height)
+        {
+            if (world == null || world.Schedule == null) return;
+            string text = world.Schedule.PromptText();
+            if (string.IsNullOrEmpty(text)) return;
+            var box = new Rect(width * .22f, height * .735f, width * .56f, 34f);
+            GUI.color = new Color(0f, 0f, 0f, .58f);
+            GUI.DrawTexture(new Rect(box.x - 8f, box.y - 4f, box.width + 16f, box.height + 6f), Texture2D.whiteTexture);
+            GUI.color = new Color(.94f, .92f, .78f, .96f);
+            GUI.Label(box, text, paLine);
+            GUI.color = Color.white;
+        }
+
+        private void DrawRide(float width, float height)
+        {
+            if (world == null || world.Schedule == null || world.Schedule.RideFade <= .001f) return;
+            float fade = Mathf.Clamp01(world.Schedule.RideFade);
+            GUI.color = new Color(0f, 0f, 0f, fade);
+            GUI.DrawTexture(new Rect(0, 0, width, height), Texture2D.whiteTexture);
+            if (fade < .35f) return;
+            float alpha = Mathf.Clamp01((fade - .35f) / .5f);
+            GUI.color = new Color(.80f, .81f, .72f, alpha);
+            var heading = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 18, alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold
+            };
+            GUI.Label(new Rect(0, height * .46f, width, 30), world.Schedule.RideMessage, heading);
+            float detailAlpha = alpha * Mathf.Clamp01((fade - .6f) / .35f);
+            GUI.color = new Color(.72f, .74f, .66f, detailAlpha);
+            GUILayout.BeginArea(new Rect(width * .2f, height * .5f, width * .6f, 70f));
+            GUILayout.Label(world.Schedule.RideDetail, paLine);
+            GUILayout.EndArea();
+            GUI.color = Color.white;
         }
 
         private void DrawClueHud(float width, float height)
@@ -271,6 +323,23 @@ namespace Ermo
                 latestClue.Note, label);
             GUI.Label(new Rect(box.x + 14, box.y + box.height - 26, box.width - 28, 20),
                 "J   abrir o caderno de pistas", small);
+            GUI.color = Color.white;
+        }
+
+        private void DrawAnnouncement(float width, float height)
+        {
+            if (audio == null || string.IsNullOrEmpty(audio.AnnouncementLine)) return;
+            float now = Time.time;
+            if (now < audio.AnnouncementStarts || now > audio.AnnouncementEnds) return;
+            float fade = Mathf.Clamp01((now - audio.AnnouncementStarts) / .35f) *
+                         Mathf.Clamp01((audio.AnnouncementEnds - now) / .7f);
+            var box = new Rect(width * .18f, height * .82f, width * .64f, 60f);
+            GUI.color = new Color(0f, 0f, 0f, .55f * fade);
+            GUI.DrawTexture(new Rect(box.x - 10f, box.y - 7f, box.width + 20f, box.height + 9f), Texture2D.whiteTexture);
+            GUI.color = new Color(.72f, .80f, .66f, .90f * fade);
+            GUI.Label(new Rect(box.x, box.y - 2f, box.width, 16f), "ALTO-FALANTE", paCaption);
+            GUI.color = new Color(.94f, .97f, .86f, fade);
+            GUI.Label(new Rect(box.x, box.y + 15f, box.width, box.height - 15f), audio.AnnouncementLine, paLine);
             GUI.color = Color.white;
         }
 
