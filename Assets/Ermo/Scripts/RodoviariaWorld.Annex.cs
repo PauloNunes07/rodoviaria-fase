@@ -106,7 +106,7 @@ namespace Ermo
 
             geo.Box("Service sign backing", new Vector3(AnnexWest - .18f, 9.9f, 95f),
                 new Vector3(.18f, 1.05f, 5.4f), Art.DarkPaint, false);
-            Signs.PlateWidth(props, "Portao 7 sign", "PORTAO 7  /  SERVICO", new Vector3(AnnexWest - .28f, 9.9f, 95f),
+            Signs.PlateWidth(props, "Portao 3 sign", "PORTAO 3  /  SERVICO", new Vector3(AnnexWest - .28f, 9.9f, 95f),
                 Vector3.left, 4.9f, new Color(.90f, .85f, .63f), new Color(.09f, .21f, .15f));
 
             // Lighting: tubes and a few failing bulbs down the spine.

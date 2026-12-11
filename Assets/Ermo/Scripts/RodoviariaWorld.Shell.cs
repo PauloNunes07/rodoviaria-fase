@@ -190,14 +190,12 @@ namespace Ermo
                     Art.Metal, Art.Glass);
             // The escalator wells read as machinery from the hall floor; the
             // soffit has to follow the flight, otherwise a flat slab hangs in
-            // the air above the steps.
+            // the air above the steps. The old motor block at the foot read as
+            // a black square and boxed in the landing, so the exit is left open
+            // like the other flights.
             foreach (float x in new[] { -48f, 48f })
-            {
                 geo.Slab("Escalator well", new Vector3(x, MezzanineY - .5f, -99f),
                     new Vector3(x, -.5f, -79f), 5.2f, .4f, Art.DarkMetal);
-                geo.Box("Escalator motor", new Vector3(x, .7f, -79.5f), new Vector3(5.6f, 1.4f, 3.5f),
-                    Art.DarkMetal);
-            }
         }
 
         private void BuildHallRoof()

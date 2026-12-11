@@ -40,8 +40,8 @@ namespace Ermo
         private static readonly string[] ClueTrail =
         {
             "Banheiro sul",
-            "Ônibus 23, no pátio",
-            "Corredor de serviço (Portão 7)",
+            "Ônibus 23, portão 3",
+            "Corredor de serviço (Portão 3)",
             "Doca norte, nos caixotes"
         };
 
